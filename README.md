@@ -1,97 +1,94 @@
-# Exercise 4 – Clean Architecture for the Order System
+# Order System – MKSS Exercise 6
 
-## Structure des packages (anneaux de la Clean Architecture)
+This project uses Spring Boot 4.2.0, Spring Web MVC, Spring Data JPA, and H2. It builds on the Clean Architecture from Exercise 4.
 
-```
-com.hsb.mkss1
-├── entities                       RING 1  – Enterprise Business Rules
-│   ├── LineItem                   (remplace Item/Product/Service/MergeableItem)
-│   ├── Order
-│   └── OrderRepository            (interface – "RepositoryInterface" de la figure)
-│
-├── usecases                       RING 2  – Application Business Rules
-│   ├── OrderInteractor            (remplace OrderService)  = UseCaseInteractor
-│   ├── input
-│   │   ├── OrderInputBoundary     <<Interface>> InputBoundary
-│   │   ├── AddLineItemInputData   <<Data Structure>> InputData
-│   │   └── FinishOrderInputData
-│   └── output
-│       ├── OrderOutputBoundary    <<Interface>> OutputBoundary
-│       ├── OrderOutputData        <<Data Structure>> OutputData
-│       └── LineItemOutputData
-│
-├── adapters                       RING 3  – Interface Adapters
-│   ├── UserInterface              (Controller + Presenter combinés)
-│   ├── OrderFormatter             (formatage prix, tri, résumé)
-│   ├── console  (CLI, util/Input) Controller + Presenter console
-│   ├── gui      (GUI)             Controller + Presenter Swing
-│   └── persistence
-│       └── InMemoryOrderRepository   Repository (implémente entities.OrderRepository)
-│
-└── OrderSystemMain                Composition root (câblage de toutes les classes concrètes)
-```
+## Build and run
 
-## Adaptations du Lab 3 au Lab 4
-
-| Point de départ | Adaptation pour cet exercice |
-|---|---|
-| L'interface et l'implémentation du repository partageaient un package. Cela ne constitue pas, à lui seul, une violation du DIP. | L'interface est placée dans `entities` et l'implémentation dans `adapters.persistence`, conformément aux anneaux de la figure. |
-| Les UIs recevaient directement des entités `Order`. | Des records `OrderOutputData` traversent maintenant la frontière de sortie définie par les use cases. |
-| `OrderService` dépendait de l'interface `ItemFactory`, ce qui respectait déjà le DIP. | La factory est supprimée pour la simplification demandée : l'interactor crée les `LineItem`, jamais l'UI. |
-| La GUI demandait l'état pour se rafraîchir. | L'interactor appelle `OrderOutputBoundary`, implémentée par le presenter, pour transmettre résultats et erreurs. |
-| Les validations étaient réparties entre service et modèle. | Les entités valident les données et le cycle de vie ; l'interactor orchestre les opérations. |
-| Le formatter utilisait les entités. | Il utilise les données de sortie. |
-
-## Règle de dépendance (vérifiée automatiquement dans `OrderSystemTests`)
-
-* `entities` n'importe rien de `usecases` / `adapters` / Swing / `java.io`
-* `usecases` n'importe rien de `adapters` / Swing et n'utilise jamais `System.out`
-* `adapters.console` et `adapters.gui` n'importent ni `entities` ni `persistence`
-
-## Flux de contrôle (correspond à la figure)
-
-```
-CLI/GUI (Controller) --AddLineItemInputData--> OrderInputBoundary <|-- OrderInteractor
-                                                                        |  utilise  OrderRepository (interface, entities)
-                                                                        |  crée     LineItem / Order (entities)
-CLI/GUI (Presenter)  <|-- OrderOutputBoundary <-- OrderInteractor  --OrderOutputData-->
-```
-
-## Compiler / lancer / tester
-
-Depuis la racine du dépôt avec Java 21 ou plus récent :
+Open the root `pom.xml` as a Maven project in IntelliJ, or run these commands from the repository root with Java 21 or later:
 
 ```sh
 ./mvnw clean package
 ./mvnw spring-boot:run
 ```
 
-Le projet Maven utilise Spring Boot, Spring Web MVC, Spring Data JPA et H2.
-Le test Spring vérifie le démarrage du contexte de l’application. Les tests
-et interfaces du Lab 4 restent utilisables depuis les classes compilées :
+The Maven build includes a Spring application context test. To run the original Exercise 4 tests or start the command-line interface, use the compiled classes:
 
 ```sh
 java -cp target/classes:target/test-classes com.hsb.mkss1.OrderSystemTests
-java -cp target/classes com.hsb.mkss1.OrderSystemMain cli # ou gui
+java -cp target/classes com.hsb.mkss1.OrderSystemMain cli # or gui
 ```
 
-## Évaluation : flexibilité vs. overhead
+## Package structure
 
-**Flexibilité (gain)**
-* Le repository est interchangeable (in-memory → base de données) sans toucher aux use cases : un test le prouve avec un repository « fake » anonyme.
-* CLI et GUI sont deux plugins interchangeables sur le même interactor ; ajouter une 3ᵉ UI (web, REST) = une nouvelle classe dans `adapters`, rien d'autre ne change.
-* L'interactor est testable sans UI ni base (faux presenter `RecordingPresenter`) ; les règles métier sont testables en pur Java.
-* Les changements « UI » (format de prix, tri, textes) ne touchent plus ni le métier ni les entités.
+```text
+com.hsb.mkss1
+├── entities                       Ring 1: Enterprise Business Rules
+│   ├── LineItem                   Replaces Item, Product, Service, and MergeableItem
+│   ├── Order
+│   └── OrderRepository            Repository interface
+│
+├── usecases                       Ring 2: Application Business Rules
+│   ├── OrderInteractor            Use case interactor, replaces OrderService
+│   ├── input
+│   │   ├── OrderInputBoundary     Input boundary interface
+│   │   ├── AddLineItemInputData
+│   │   └── FinishOrderInputData
+│   └── output
+│       ├── OrderOutputBoundary    Output boundary interface
+│       ├── OrderOutputData
+│       └── LineItemOutputData
+│
+├── adapters                       Ring 3: Interface Adapters
+│   ├── UserInterface              Combined controller and presenter
+│   ├── OrderFormatter             Price formatting, sorting, and summaries
+│   ├── console                    CLI controller and presenter, plus input helpers
+│   ├── gui                        Swing controller and presenter
+│   └── persistence
+│       └── InMemoryOrderRepository   Implements entities.OrderRepository
+│
+├── OrderSystemMain                Wires the CLI or GUI to the use cases
+└── OrderSystemApplication         Spring Boot entry point
+```
 
-**Overhead (coût)**
-* Beaucoup plus de fichiers/types pour un domaine minuscule : 3 interfaces, 5 data structures, 1 interactor, au lieu d'un `OrderService`. Un simple « ajouter un article » traverse Controller → InputData → InputBoundary → Interactor → Entity → Repository → OutputData → OutputBoundary → Presenter.
-* Mapping répétitif entité ↔ OutputData/InputData (duplication de champs).
-* Câblage circulaire Presenter ↔ Interactor (setter + composition root) et flux de contrôle indirect (callbacks) plus difficile à suivre/déboguer qu'un `return`.
-* Rentable pour un système qui va vivre, grossir et changer de technologies ; excessif pour un petit script jetable. Ici le gain principal est pédagogique + testabilité.
+## Changes from Exercise 3 to Exercise 4
 
-## Limites de concurrence
+| Starting point | Exercise 4 adaptation |
+|---|---|
+| The repository interface and implementation shared a package. Package placement alone does not violate the Dependency Inversion Principle (DIP). | The interface moved to `entities` and the implementation moved to `adapters.persistence` to reflect the architecture rings. |
+| The user interfaces received `Order` entities directly. | `OrderOutputData` records cross the output boundary defined by the use cases. |
+| `OrderService` depended on the `ItemFactory` interface, which already followed DIP. | The interactor creates `LineItem` objects directly, as allowed by the exercise. The UI supplies the input data. |
+| The GUI requested the order state to refresh its display. | The interactor delivers results and errors through `OrderOutputBoundary`, which the presenter implements. |
+| Validation was split between the service and the model. | The entities validate input and enforce order lifecycle rules. The interactor coordinates the operations. |
+| The formatter worked with entities. | It works with output data. |
 
-Les opérations de la map et l’attribution des IDs supportent des accès concurrents.
-Une séquence lecture-modification-mise à jour d’une même commande n’est toutefois
-pas atomique : deux clients pourraient écraser leurs modifications respectives.
-Le test des insertions concurrentes ne garantit pas la sécurité de ces éditions.
+## Dependency rules
+
+`OrderSystemTests` checks these rules:
+
+- `entities` does not import from `usecases`, `adapters`, Swing, or `java.io`.
+- `usecases` does not import from `adapters` or Swing and does not use `System.out`.
+- `adapters.console` and `adapters.gui` do not import from `entities` or `persistence`.
+
+## Control flow
+
+The CLI or GUI sends input data through `OrderInputBoundary`. `OrderInteractor` uses the `OrderRepository` interface and works with `Order` and `LineItem` entities. It passes `OrderOutputData` to the presenter through `OrderOutputBoundary`.
+
+## Flexibility and overhead
+
+**Flexibility**
+
+- The in-memory repository can be replaced with a database implementation without changing the use cases. A test demonstrates this with a fake repository.
+- The CLI and GUI share the same interactor. A third interface, such as a REST API, can be added as another adapter and wired to the same use cases.
+- The interactor can be tested using `RecordingPresenter` without starting a UI or a database. The domain rules are testable in plain Java.
+- Changes to price formatting, sorting, and display text stay in the adapters.
+
+**Overhead**
+
+- Even a simple operation such as adding an item goes through input data, an input boundary, the interactor, entities, the repository, and an output boundary before reaching the presenter.
+- Mapping between entities and input or output data repeats some fields.
+- The presenter and interactor reference each other. Wiring them in `OrderSystemMain` adds a step, and callbacks take more effort to trace than direct return values.
+- The separation helps when a system grows or changes technology. In this small exercise, the main benefits are learning the architecture and testing the use cases independently.
+
+## Concurrency limits
+
+The map operations and ID assignment support concurrent access. A complete read, change, and update sequence for the same order is not atomic, so two clients could overwrite each other’s changes. The concurrent insert test checks ID assignment only.
