@@ -59,12 +59,21 @@ CLI/GUI (Presenter)  <|-- OrderOutputBoundary <-- OrderInteractor  --OrderOutput
 
 ## Compiler / lancer / tester
 
+Depuis le dossier `OrderSystem/` avec Java 21 ou plus récent :
+
+```sh
+./mvnw clean package
+./mvnw spring-boot:run
 ```
-javac -d out $(find src test -name '*.java')
-java -cp out com.hsb.mkss1.OrderSystemTests        # tests (26)
-java -cp out com.hsb.mkss1.OrderSystemMain cli     # ou gui
+
+Le projet Maven utilise Spring Boot, Spring Web MVC, Spring Data JPA et H2.
+Le test Spring vérifie le démarrage du contexte de l’application. Les tests
+et interfaces du Lab 4 restent utilisables depuis les classes compilées :
+
+```sh
+java -cp target/classes:target/test-classes com.hsb.mkss1.OrderSystemTests
+java -cp target/classes com.hsb.mkss1.OrderSystemMain cli # ou gui
 ```
-(depuis le dossier `OrderSystem/`)
 
 ## Évaluation : flexibilité vs. overhead
 
