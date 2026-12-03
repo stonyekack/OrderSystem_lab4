@@ -59,7 +59,7 @@ CLI/GUI (Presenter)  <|-- OrderOutputBoundary <-- OrderInteractor  --OrderOutput
 
 ## Compiler / lancer / tester
 
-Depuis le dossier `OrderSystem/` avec Java 21 ou plus récent :
+Depuis la racine du dépôt avec Java 21 ou plus récent :
 
 ```sh
 ./mvnw clean package

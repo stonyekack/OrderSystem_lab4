@@ -285,7 +285,6 @@ public class OrderSystemTests {
 
     private static List<Path> sourceFiles(String subPackage) throws IOException {
         Path dir = Paths.get("src/main/java/com/hsb/mkss1/" + subPackage);
-        if (!Files.isDirectory(dir)) dir = Paths.get("OrderSystem/src/main/java/com/hsb/mkss1/" + subPackage);
         try (Stream<Path> files = Files.walk(dir)) {
             return files.filter(f -> f.toString().endsWith(".java")).collect(Collectors.toList());
         }
